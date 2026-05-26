@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SAT Proctor Timer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --accent: #4a9eff;
+    --white: #ffffff;
+    --orange: #ff8c00;
+    --red: #ff2244;
+    --green: #22c55e;
+    --pill-active: #4a9eff;
+    --pill-done: #22c55e;
+    --pill-break: #8b5cf6;
+    --pill-inactive: #2a2a3a;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* ── Phase pills ── */
+  #phase-bar {
+    width: 100%;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .phase-pill {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: var(--pill-inactive);
+    color: var(--muted);
+    transition: all 0.3s;
+    white-space: nowrap;
+  }
+  .phase-pill.active {
+    background: var(--pill-active);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(74,158,255,0.5);
+  }
+  .phase-pill.done {
+    background: var(--pill-done);
+    color: #fff;
+    opacity: 0.7;
+  }
+  .phase-pill.break-pill {
+    background: var(--pill-break);
+    color: #fff;
+  }
+  .phase-pill.break-pill.active {
+    background: var(--pill-break);
+    box-shadow: 0 0 12px rgba(139,92,246,0.5);
+  }
+
+  /* ── Main layout ── */
+  #main {
+    flex: 1;
+    width: 100%;
+    max-width: 860px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 20px 20px;
+    gap: 28px;
+  }
+
+  /* ── Start screen ── */
+  #start-screen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    flex: 1;
+    text-align: center;
+  }
+  #start-screen h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  #start-screen p {
+    color: var(--muted);
+    font-size: 1.1rem;
+    max-width: 480px;
+    line-height: 1.6;
+  }
+
+  /* ── Section label ── */
+  #section-label {
+    text-align: center;
+  }
+  #section-name {
+    font-size: clamp(1.4rem, 3.5vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  #module-label {
+    font-size: 1rem;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  /* ── Clock ── */
+  #clock-wrap {
+    position: relative;
+    text-align: center;
+  }
+  #clock {
+    font-family: 'Courier New', 'Lucida Console', monospace;
+    font-size: clamp(5rem, 18vw, 11rem);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--white);
+    line-height: 1;
+    transition: color 0.5s;
+    text-shadow: 0 0 40px rgba(255,255,255,0.15);
+    user-select: none;
+  }
+  #clock.orange { color: var(--orange); text-shadow: 0 0 40px rgba(255,140,0,0.3); }
+  #clock.red    { color: var(--red);    text-shadow: 0 0 40px rgba(255,34,68,0.4); }
+  #clock.flash  { animation: flash 0.5s ease-in-out infinite; }
+
+  @keyframes flash {
+    0%,100% { opacity: 1; }
+    50%      { opacity: 0.2; }
+  }
+
+  /* ── Progress bar ── */
+  #progress-wrap {
+    width: 100%;
+    background: var(--surface2);
+    border-radius: 6px;
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  #progress-bar {
+    height: 100%;
+    border-radius: 6px;
+    background: var(--accent);
+    transition: width 1s linear, background-color 0.5s;
+    width: 0%;
+  }
+  #progress-bar.orange { background: var(--orange); }
+  #progress-bar.red    { background: var(--red); }
+  #progress-bar.break  { background: var(--pill-break); }
+
+  /* ── Up Next panel ── */
+  #up-next {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+  }
+  #up-next h3 {
+    font-size: 0.75rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .next-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.95rem;
+  }
+  .next-item:first-of-type { border-top: none; }
+  .next-name { color: var(--text); font-weight: 500; }
+  .next-dur  { color: var(--muted); font-size: 0.875rem; font-weight: 600; font-family: 'Courier New', monospace; }
+
+  /* ── Controls ── */
+  #controls {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 12px 28px;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+  button:active { transform: scale(0.97); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  #btn-start {
+    background: var(--accent);
+    color: #fff;
+    font-size: 1.1rem;
+    padding: 16px 48px;
+    border-radius: 10px;
+    box-shadow: 0 0 24px rgba(74,158,255,0.3);
+  }
+  #btn-start:hover { background: #3a8ef0; box-shadow: 0 0 32px rgba(74,158,255,0.5); }
+
+  #btn-pause {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  #btn-pause:hover { background: #22223a; border-color: var(--accent); color: var(--accent); }
+
+  #btn-skip {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  #btn-skip:hover { background: #22223a; border-color: var(--orange); color: var(--orange); }
+
+  #btn-reset {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  #btn-reset:hover { color: var(--red); border-color: var(--red); }
+
+  /* ── Keyboard hint ── */
+  #kbd-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    opacity: 0.7;
+    text-align: center;
+  }
+  kbd {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 0.75rem;
+    font-family: inherit;
+  }
+
+  /* ── Done screen ── */
+  #done-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    flex: 1;
+    text-align: center;
+  }
+  #done-screen h1 {
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    font-weight: 800;
+    color: var(--red);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    animation: pulse-done 1.5s ease-in-out infinite;
+  }
+  #done-screen p {
+    font-size: 1.4rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  @keyframes pulse-done {
+    0%,100% { text-shadow: 0 0 20px rgba(255,34,68,0.4); }
+    50%      { text-shadow: 0 0 60px rgba(255,34,68,0.8); }
+  }
+
+  /* ── Paused overlay ── */
+  #paused-badge {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: rgba(10,10,15,0.92);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 20px 48px;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    pointer-events: none;
+    z-index: 100;
+    backdrop-filter: blur(6px);
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 500px) {
+    #controls { gap: 8px; }
+    button { padding: 10px 18px; font-size: 0.875rem; }
+    #btn-start { padding: 14px 32px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Phase pills -->
+<div id="phase-bar"></div>
+
+<!-- Main content area -->
+<div id="main">
+
+  <!-- START SCREEN -->
+  <div id="start-screen">
+    <div>
+      <h1>Digital SAT</h1>
+      <p style="margin-top:8px;font-size:0.85rem;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase;">Proctor Timer</p>
+    </div>
+    <p>Full exam · 7 sections · approx 2 h 26 min<br>Auto-advances through all sections with audio alarms.</p>
+    <button id="btn-start">Start Test</button>
+    <div style="color:var(--muted);font-size:0.85rem;line-height:1.8;">
+      <div>Reading &amp; Writing Module 1 · 32 min</div>
+      <div>Short Break · 1 min</div>
+      <div>Reading &amp; Writing Module 2 · 32 min</div>
+      <div>Section Break · 10 min</div>
+      <div>Math Module 1 · 35 min</div>
+      <div>Short Break · 1 min</div>
+      <div>Math Module 2 · 35 min</div>
+    </div>
+  </div>
+
+  <!-- TIMER SCREEN (hidden until started) -->
+  <div id="timer-screen" style="display:none;width:100%;display:none;flex-direction:column;align-items:center;gap:28px;">
+
+    <div id="section-label">
+      <div id="section-name">Reading &amp; Writing</div>
+      <div id="module-label">Module 1</div>
+    </div>
+
+    <div id="clock-wrap">
+      <div id="clock">32:00</div>
+    </div>
+
+    <div id="progress-wrap">
+      <div id="progress-bar"></div>
+    </div>
+
+    <div id="up-next">
+      <h3>Up Next</h3>
+      <div id="next-list"></div>
+    </div>
+
+    <div id="controls">
+      <button id="btn-pause">Pause</button>
+      <button id="btn-skip">Skip Section</button>
+      <button id="btn-reset">Reset</button>
+    </div>
+
+    <div id="kbd-hint">
+      <kbd>Space</kbd> pause/resume &nbsp;·&nbsp; <kbd>→</kbd> skip section
+    </div>
+
+  </div>
+
+  <!-- DONE SCREEN -->
+  <div id="done-screen">
+    <h1>Pencils Down</h1>
+    <p>Test Complete</p>
+    <button id="btn-reset-done" style="margin-top:16px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);padding:12px 28px;border-radius:8px;font-size:0.95rem;font-weight:600;">Reset Timer</button>
+  </div>
+
+</div><!-- /main -->
+
+<div id="paused-badge">⏸ Paused</div>
+
+<script>
+// ─────────────────────────────────────────
+//  SECTION DEFINITIONS
+// ─────────────────────────────────────────
+const SECTIONS = [
+  { id: 0, name: 'Reading & Writing', module: 'Module 1', duration: 32 * 60, isBreak: false },
+  { id: 1, name: 'Short Break',       module: '',          duration:  1 * 60, isBreak: true  },
+  { id: 2, name: 'Reading & Writing', module: 'Module 2', duration: 32 * 60, isBreak: false },
+  { id: 3, name: 'Section Break',     module: '',          duration: 10 * 60, isBreak: true  },
+  { id: 4, name: 'Math',              module: 'Module 1', duration: 35 * 60, isBreak: false },
+  { id: 5, name: 'Short Break',       module: '',          duration:  1 * 60, isBreak: true  },
+  { id: 6, name: 'Math',              module: 'Module 2', duration: 35 * 60, isBreak: false },
+];
+
+// ─────────────────────────────────────────
+//  STATE
+// ─────────────────────────────────────────
+let audioCtx = null;
+let currentSection = 0;
+let timeLeft = 0;
+let totalTime = 0;
+let running = false;
+let done = false;
+let intervalId = null;
+let fiveWarned = false;
+let oneWarned = false;
+let lastTickSecond = -1;
+
+// ─────────────────────────────────────────
+//  DOM REFS
+// ─────────────────────────────────────────
+const phaseBar      = document.getElementById('phase-bar');
+const startScreen   = document.getElementById('start-screen');
+const timerScreen   = document.getElementById('timer-screen');
+const doneScreen    = document.getElementById('done-screen');
+const sectionName   = document.getElementById('section-name');
+const moduleLabel   = document.getElementById('module-label');
+const clock         = document.getElementById('clock');
+const progressBar   = document.getElementById('progress-bar');
+const nextList      = document.getElementById('next-list');
+const btnPause      = document.getElementById('btn-pause');
+const btnSkip       = document.getElementById('btn-skip');
+const btnReset      = document.getElementById('btn-reset');
+const btnStart      = document.getElementById('btn-start');
+const btnResetDone  = document.getElementById('btn-reset-done');
+const pausedBadge   = document.getElementById('paused-badge');
+
+// ─────────────────────────────────────────
+//  AUDIO
+// ─────────────────────────────────────────
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, startTime, duration, gain = 0.4, type = 'sine') {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const g   = audioCtx.createGain();
+  osc.connect(g);
+  g.connect(audioCtx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+  g.gain.setValueAtTime(0, startTime);
+  g.gain.linearRampToValueAtTime(gain, startTime + 0.01);
+  g.gain.linearRampToValueAtTime(0, startTime + duration - 0.01);
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+// 3 warning beeps
+function playWarningBeeps(gain = 0.45) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [0, 0.35, 0.7].forEach(offset => playTone(880, now + offset, 0.25, gain, 'square'));
+}
+
+// 1 short tick for final 10 seconds
+function playTick() {
+  if (!audioCtx) return;
+  playTone(1100, audioCtx.currentTime, 0.07, 0.3, 'square');
+}
+
+// 4-tone ascending alarm on section end
+function playEndAlarm() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const freqs = [523, 659, 784, 1047]; // C5 E5 G5 C6
+  freqs.forEach((f, i) => playTone(f, now + i * 0.22, 0.35, 0.5, 'triangle'));
+}
+
+// ─────────────────────────────────────────
+//  FORMATTING
+// ─────────────────────────────────────────
+function fmt(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function durLabel(secs) {
+  const m = Math.floor(secs / 60);
+  return m === 1 ? '1 min' : `${m} min`;
+}
+
+// ─────────────────────────────────────────
+//  PHASE PILLS
+// ─────────────────────────────────────────
+function buildPhasePills() {
+  phaseBar.innerHTML = '';
+  SECTIONS.forEach((sec, i) => {
+    const pill = document.createElement('div');
+    pill.className = 'phase-pill' + (sec.isBreak ? ' break-pill' : '');
+    pill.id = `pill-${i}`;
+    pill.textContent = sec.module ? `${sec.name} · ${sec.module}` : sec.name;
+    phaseBar.appendChild(pill);
+  });
+}
+
+function updatePills() {
+  SECTIONS.forEach((_, i) => {
+    const pill = document.getElementById(`pill-${i}`);
+    if (!pill) return;
+    pill.classList.remove('active', 'done');
+    if (i < currentSection) pill.classList.add('done');
+    if (i === currentSection) pill.classList.add('active');
+  });
+}
+
+// ─────────────────────────────────────────
+//  UP NEXT PANEL
+// ─────────────────────────────────────────
+function updateUpNext() {
+  nextList.innerHTML = '';
+  const upcoming = SECTIONS.slice(currentSection + 1, currentSection + 4);
+  if (upcoming.length === 0) {
+    const el = document.createElement('div');
+    el.className = 'next-item';
+    el.innerHTML = '<span class="next-name" style="color:var(--green)">Test Complete</span><span class="next-dur"></span>';
+    nextList.appendChild(el);
+    return;
+  }
+  upcoming.forEach(sec => {
+    const el = document.createElement('div');
+    el.className = 'next-item';
+    const label = sec.module ? `${sec.name} · ${sec.module}` : sec.name;
+    el.innerHTML = `<span class="next-name">${label}</span><span class="next-dur">${durLabel(sec.duration)}</span>`;
+    nextList.appendChild(el);
+  });
+}
+
+// ─────────────────────────────────────────
+//  CLOCK & PROGRESS UPDATE
+// ─────────────────────────────────────────
+function updateClock() {
+  clock.textContent = fmt(timeLeft);
+
+  // Color logic
+  clock.classList.remove('flash', 'orange', 'red');
+  progressBar.classList.remove('orange', 'red', 'break');
+
+  const sec = SECTIONS[currentSection];
+  if (sec.isBreak) {
+    progressBar.classList.add('break');
+  } else if (timeLeft <= 60) {
+    clock.classList.add('red');
+    progressBar.classList.add('red');
+  } else if (timeLeft <= 300) {
+    clock.classList.add('orange');
+    progressBar.classList.add('orange');
+  }
+
+  // Progress bar
+  const pct = totalTime > 0 ? ((totalTime - timeLeft) / totalTime) * 100 : 0;
+  progressBar.style.width = `${pct}%`;
+
+  // Window title
+  const sec2 = SECTIONS[currentSection];
+  const titleLabel = sec2.module ? `${sec2.name} ${sec2.module}` : sec2.name;
+  document.title = `${fmt(timeLeft)} — ${titleLabel}`;
+}
+
+// ─────────────────────────────────────────
+//  SECTION TRANSITION
+// ─────────────────────────────────────────
+function loadSection(idx) {
+  currentSection = idx;
+  const sec = SECTIONS[idx];
+  timeLeft  = sec.duration;
+  totalTime = sec.duration;
+  fiveWarned  = false;
+  oneWarned   = false;
+  lastTickSecond = -1;
+
+  sectionName.textContent  = sec.name;
+  moduleLabel.textContent  = sec.module || (sec.isBreak ? 'Break' : '');
+  moduleLabel.style.display = sec.module || sec.isBreak ? '' : 'none';
+
+  // Update the "Up Next" right after label
+  updatePills();
+  updateUpNext();
+  updateClock();
+}
+
+function advanceSection() {
+  playEndAlarm();
+  clock.classList.add('flash');
+  setTimeout(() => clock.classList.remove('flash'), 2000);
+
+  const next = currentSection + 1;
+  if (next >= SECTIONS.length) {
+    finishTest();
+    return;
+  }
+  loadSection(next);
+}
+
+function finishTest() {
+  running = false;
+  done = true;
+  clearInterval(intervalId);
+  timerScreen.style.display = 'none';
+  doneScreen.style.display  = 'flex';
+  document.title = 'TEST COMPLETE — Pencils Down';
+  // Update all pills done
+  SECTIONS.forEach((_, i) => {
+    const pill = document.getElementById(`pill-${i}`);
+    if (pill) pill.classList.add('done');
+  });
+}
+
+// ─────────────────────────────────────────
+//  TICK
+// ─────────────────────────────────────────
+function tick() {
+  if (!running) return;
+  if (timeLeft <= 0) {
+    advanceSection();
+    return;
+  }
+
+  const sec = SECTIONS[currentSection];
+
+  // 5-min warning (only for active sections, not breaks)
+  if (!sec.isBreak && timeLeft === 300 && !fiveWarned) {
+    fiveWarned = true;
+    playWarningBeeps(0.4);
+  }
+
+  // 1-min warning
+  if (!sec.isBreak && timeLeft === 60 && !oneWarned) {
+    oneWarned = true;
+    playWarningBeeps(0.55);
+  }
+
+  // Tick every second in last 10 seconds
+  if (timeLeft <= 10 && timeLeft !== lastTickSecond) {
+    lastTickSecond = timeLeft;
+    playTick();
+  }
+
+  timeLeft--;
+  updateClock();
+}
+
+// ─────────────────────────────────────────
+//  CONTROLS
+// ─────────────────────────────────────────
+function startTest() {
+  ensureAudio();
+  startScreen.style.display  = 'none';
+  timerScreen.style.display  = 'flex';
+  doneScreen.style.display   = 'none';
+  done = false;
+
+  loadSection(0);
+  running = true;
+  clearInterval(intervalId);
+  intervalId = setInterval(tick, 1000);
+  btnPause.textContent = 'Pause';
+  pausedBadge.style.display = 'none';
+}
+
+function togglePause() {
+  if (done) return;
+  running = !running;
+  btnPause.textContent = running ? 'Pause' : 'Resume';
+  pausedBadge.style.display = running ? 'none' : 'block';
+  if (running) ensureAudio();
+}
+
+function skipSection() {
+  if (done) return;
+  const next = currentSection + 1;
+  if (next >= SECTIONS.length) {
+    finishTest();
+    return;
+  }
+  loadSection(next);
+  if (!running) {
+    running = true;
+    btnPause.textContent = 'Pause';
+    pausedBadge.style.display = 'none';
+  }
+}
+
+function resetAll() {
+  clearInterval(intervalId);
+  running = false;
+  done = false;
+  currentSection = 0;
+  pausedBadge.style.display = 'none';
+  timerScreen.style.display  = 'none';
+  doneScreen.style.display   = 'none';
+  startScreen.style.display  = 'flex';
+  document.title = 'SAT Proctor Timer';
+  // Reset all pills
+  SECTIONS.forEach((_, i) => {
+    const pill = document.getElementById(`pill-${i}`);
+    if (pill) pill.classList.remove('active', 'done');
+  });
+}
+
+// ─────────────────────────────────────────
+//  EVENT LISTENERS
+// ─────────────────────────────────────────
+btnStart.addEventListener('click', startTest);
+btnPause.addEventListener('click', togglePause);
+btnSkip.addEventListener('click', () => { ensureAudio(); skipSection(); });
+btnReset.addEventListener('click', resetAll);
+btnResetDone.addEventListener('click', resetAll);
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!done && timerScreen.style.display !== 'none') togglePause();
+  }
+  if (e.code === 'ArrowRight') {
+    e.preventDefault();
+    if (!done && timerScreen.style.display !== 'none') { ensureAudio(); skipSection(); }
+  }
+});
+
+// ─────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────
+buildPhasePills();
+</script>
+</body>
+</html>

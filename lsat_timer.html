@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LSAT Proctor Timer</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #09090e;
+  --surface: #111118;
+  --surface2: #18181f;
+  --surface3: #1e1e28;
+  --border: #28283a;
+  --text: #e6e6f0;
+  --muted: #64647a;
+  --accent: #5b8af5;
+  --white: #ffffff;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --green: #22c55e;
+  --purple: #a855f7;
+  --gold: #f59e0b;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Screens ── */
+.screen {
+  width: 100%;
+  flex: 1;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+}
+.screen.active { display: flex; }
+
+/* ═══════════════════════════════════
+   SETUP SCREEN
+════════════════════════════════════ */
+#setup-screen {
+  padding: 40px 20px 60px;
+  max-width: 600px;
+  margin: 0 auto;
+  gap: 0;
+}
+
+.setup-header {
+  text-align: center;
+  margin-bottom: 36px;
+}
+.setup-header h1 {
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--white);
+}
+.setup-header p {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.section-builder {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.slot-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  padding: 14px 20px;
+  transition: border-color 0.2s;
+}
+.slot-row:first-child { border-radius: 12px 12px 0 0; }
+.slot-row:last-child  { border-radius: 0 0 12px 12px; }
+.slot-row + .slot-row { border-top: none; }
+.slot-row:hover { border-color: #3a3a50; }
+
+.slot-number {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  min-width: 72px;
+  flex-shrink: 0;
+}
+
+.slot-select {
+  flex: 1;
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364647a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 36px;
+  transition: border-color 0.2s;
+}
+.slot-select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.slot-select option {
+  background: #1a1a28;
+  color: var(--text);
+}
+
+.slot-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 20px;
+  flex-shrink: 0;
+}
+.slot-badge.scored { background: #1e3a5f; color: #7ab4ff; }
+
+/* Intermission divider */
+.intermission-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0;
+  padding: 0 4px;
+}
+.intermission-divider::before,
+.intermission-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--purple), transparent);
+  opacity: 0.5;
+}
+.intermission-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--purple);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.intermission-label-pill {
+  background: rgba(168, 85, 247, 0.15);
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #c084fc;
+}
+
+.setup-actions {
+  margin-top: 28px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* ── Buttons ── */
+.btn {
+  cursor: pointer;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 12px 24px;
+  font-family: inherit;
+  transition: all 0.15s;
+  letter-spacing: 0.02em;
+}
+.btn:active { transform: scale(0.97); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+  padding: 14px 40px;
+  font-size: 1rem;
+  border-radius: 10px;
+  box-shadow: 0 0 24px rgba(91,138,245,0.3);
+}
+.btn-primary:hover { background: #4a79e4; box-shadow: 0 0 32px rgba(91,138,245,0.5); }
+
+.btn-secondary {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { border-color: var(--accent); color: var(--accent); background: var(--surface3); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { color: var(--red); border-color: var(--red); }
+
+.btn-danger {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+}
+.btn-danger:hover { color: var(--red); border-color: var(--red); }
+
+.setup-note {
+  margin-top: 20px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+  padding: 0 16px;
+}
+
+/* ═══════════════════════════════════
+   PHASE BAR
+════════════════════════════════════ */
+#phase-bar {
+  width: 100%;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.phase-pill {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 11px;
+  border-radius: 20px;
+  background: var(--surface2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  transition: all 0.3s;
+  white-space: nowrap;
+}
+.phase-pill.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  box-shadow: 0 0 12px rgba(91,138,245,0.45);
+}
+.phase-pill.done {
+  background: rgba(34,197,94,0.15);
+  color: var(--green);
+  border-color: rgba(34,197,94,0.3);
+}
+.phase-pill.intermission { border-color: rgba(168,85,247,0.3); color: #a855f7; }
+.phase-pill.intermission.active {
+  background: var(--purple);
+  color: #fff;
+  border-color: var(--purple);
+  box-shadow: 0 0 12px rgba(168,85,247,0.5);
+}
+.phase-pill.intermission.done {
+  background: rgba(168,85,247,0.15);
+  color: #a855f7;
+  border-color: rgba(168,85,247,0.3);
+}
+
+/* ═══════════════════════════════════
+   TIMER SCREEN
+════════════════════════════════════ */
+#timer-screen {
+  flex: 1;
+}
+
+#timer-inner {
+  flex: 1;
+  width: 100%;
+  max-width: 860px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 20px 24px;
+  gap: 26px;
+  margin: 0 auto;
+}
+
+/* Section label */
+#section-label { text-align: center; }
+#section-name {
+  font-size: clamp(1.3rem, 3.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  transition: color 0.4s;
+}
+#section-name.intermission { color: #c084fc; }
+#section-sub {
+  margin-top: 5px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+/* Clock */
+#clock {
+  font-family: 'Courier New', 'Lucida Console', monospace;
+  font-size: clamp(5.5rem, 20vw, 12rem);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--white);
+  line-height: 1;
+  transition: color 0.5s;
+  text-shadow: 0 0 50px rgba(255,255,255,0.1);
+  user-select: none;
+}
+#clock.orange { color: var(--orange); text-shadow: 0 0 50px rgba(245,158,11,0.25); }
+#clock.red    { color: var(--red);    text-shadow: 0 0 50px rgba(239,68,68,0.35); }
+#clock.intermission { color: #c084fc; text-shadow: 0 0 50px rgba(168,85,247,0.3); }
+#clock.flash  { animation: clkflash 0.5s ease-in-out infinite; }
+
+@keyframes clkflash {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.15; }
+}
+
+/* Progress bar */
+#progress-wrap {
+  width: 100%;
+  background: var(--surface2);
+  border-radius: 6px;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+#progress-bar {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--accent);
+  transition: width 1s linear, background-color 0.5s;
+  width: 0%;
+}
+#progress-bar.orange       { background: var(--orange); }
+#progress-bar.red          { background: var(--red); }
+#progress-bar.intermission { background: var(--purple); }
+
+/* Up Next */
+#up-next {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+#up-next h3 {
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.next-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.92rem;
+}
+.next-item:first-of-type { border-top: none; }
+.next-name { color: var(--text); font-weight: 500; }
+.next-dur  { color: var(--muted); font-size: 0.85rem; font-weight: 600; font-family: 'Courier New', monospace; }
+
+/* Controls */
+#controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Kbd hint */
+#kbd-hint {
+  font-size: 0.77rem;
+  color: var(--muted);
+  opacity: 0.65;
+  text-align: center;
+}
+kbd {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 0.74rem;
+  font-family: inherit;
+}
+
+/* Paused overlay */
+#paused-badge {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(9,9,14,0.93);
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 18px 52px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 200;
+  backdrop-filter: blur(8px);
+}
+
+/* ═══════════════════════════════════
+   DONE SCREEN
+════════════════════════════════════ */
+#done-screen {
+  flex: 1;
+  justify-content: center;
+  gap: 20px;
+  text-align: center;
+  padding: 40px 20px;
+}
+#done-screen h1 {
+  font-size: clamp(2.2rem, 7vw, 5rem);
+  font-weight: 800;
+  color: var(--red);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  animation: pulsedone 1.6s ease-in-out infinite;
+}
+#done-screen p {
+  font-size: 1.3rem;
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+@keyframes pulsedone {
+  0%,100% { text-shadow: 0 0 20px rgba(239,68,68,0.3); }
+  50%      { text-shadow: 0 0 60px rgba(239,68,68,0.75); }
+}
+
+/* ── Intermission screen extras ── */
+#intermission-banner {
+  display: none;
+  text-align: center;
+}
+#intermission-banner .banner-text {
+  font-size: clamp(1rem, 3vw, 1.4rem);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #c084fc;
+  background: rgba(168,85,247,0.12);
+  border: 1px solid rgba(168,85,247,0.3);
+  border-radius: 8px;
+  padding: 8px 24px;
+  display: inline-block;
+}
+
+@media (max-width: 500px) {
+  #controls { gap: 8px; }
+  .btn { padding: 10px 16px; font-size: 0.875rem; }
+  .btn-primary { padding: 13px 28px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ SETUP SCREEN ═══════════ -->
+<div id="setup-screen" class="screen active">
+  <div class="setup-header">
+    <h1>LSAT Proctor Timer</h1>
+    <p>Assign a section type to each of the 4 test sections.<br>The Intermission Break is fixed between Sections 2 and 3.</p>
+  </div>
+
+  <div class="section-builder" id="section-builder">
+    <!-- Slot 1 -->
+    <div class="slot-row">
+      <span class="slot-number">Section 1</span>
+      <select class="slot-select" id="slot-0">
+        <option value="Logical Reasoning">Logical Reasoning</option>
+        <option value="Reading Comprehension">Reading Comprehension</option>
+      </select>
+      <span class="slot-badge scored">35 min</span>
+    </div>
+    <!-- Slot 2 -->
+    <div class="slot-row">
+      <span class="slot-number">Section 2</span>
+      <select class="slot-select" id="slot-1">
+        <option value="Logical Reasoning">Logical Reasoning</option>
+        <option value="Reading Comprehension">Reading Comprehension</option>
+      </select>
+      <span class="slot-badge scored">35 min</span>
+    </div>
+
+    <!-- Fixed Intermission -->
+    <div class="intermission-divider">
+      <span class="intermission-label-pill">&#9679; Intermission Break · 10 min</span>
+    </div>
+
+    <!-- Slot 3 -->
+    <div class="slot-row">
+      <span class="slot-number">Section 3</span>
+      <select class="slot-select" id="slot-2">
+        <option value="Logical Reasoning">Logical Reasoning</option>
+        <option value="Reading Comprehension">Reading Comprehension</option>
+      </select>
+      <span class="slot-badge scored">35 min</span>
+    </div>
+    <!-- Slot 4 -->
+    <div class="slot-row">
+      <span class="slot-number">Section 4</span>
+      <select class="slot-select" id="slot-3">
+        <option value="Logical Reasoning">Logical Reasoning</option>
+        <option value="Reading Comprehension">Reading Comprehension</option>
+      </select>
+      <span class="slot-badge scored">35 min</span>
+    </div>
+  </div>
+
+  <div class="setup-actions">
+    <button class="btn btn-secondary" id="btn-shuffle">&#9861; Shuffle</button>
+    <button class="btn btn-primary" id="btn-confirm">Confirm &amp; Start Test &#8594;</button>
+  </div>
+
+  <p class="setup-note">
+    Students cannot identify the experimental section — label all sections by type only.<br>
+    A valid LSAT has 2–3 Logical Reasoning and 1–2 Reading Comprehension sections.
+  </p>
+</div>
+
+<!-- ═══════════════════════════════ TIMER SCREEN ═══════════ -->
+<div id="timer-screen" class="screen">
+  <div id="phase-bar"></div>
+  <div id="timer-inner">
+
+    <div id="section-label">
+      <div id="section-name">Logical Reasoning</div>
+      <div id="intermission-banner"><span class="banner-text">&#9679; Intermission Break</span></div>
+      <div id="section-sub">Section 1 of 4</div>
+    </div>
+
+    <div id="clock">35:00</div>
+
+    <div id="progress-wrap">
+      <div id="progress-bar"></div>
+    </div>
+
+    <div id="up-next">
+      <h3>Up Next</h3>
+      <div id="next-list"></div>
+    </div>
+
+    <div id="controls">
+      <button class="btn btn-secondary" id="btn-pause">Pause</button>
+      <button class="btn btn-secondary" id="btn-skip">Skip Section</button>
+      <button class="btn btn-danger"    id="btn-reset">Reset / Edit Sections</button>
+    </div>
+
+    <div id="kbd-hint">
+      <kbd>Space</kbd> pause/resume &nbsp;·&nbsp; <kbd>&#8594;</kbd> skip section
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ DONE SCREEN ═══════════ -->
+<div id="done-screen" class="screen">
+  <h1>LSAT Complete</h1>
+  <p>Pencils Down</p>
+  <button class="btn btn-secondary" id="btn-reset-done" style="margin-top:24px;">Reset / Edit Sections</button>
+</div>
+
+<!-- Paused overlay -->
+<div id="paused-badge">&#9646;&#9646; Paused</div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+//  AUDIO
+// ─────────────────────────────────────────────────────────
+let audioCtx = null;
+
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, startTime, duration, gain, type) {
+  if (!audioCtx) return;
+  gain = gain || 0.4;
+  type = type || 'sine';
+  const osc = audioCtx.createOscillator();
+  const g   = audioCtx.createGain();
+  osc.connect(g);
+  g.connect(audioCtx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startTime);
+  g.gain.setValueAtTime(0, startTime);
+  g.gain.linearRampToValueAtTime(gain, startTime + 0.015);
+  g.gain.linearRampToValueAtTime(0, startTime + duration - 0.01);
+  osc.start(startTime);
+  osc.stop(startTime + duration);
+}
+
+function playWarningBeeps(gain) {
+  if (!audioCtx) return;
+  gain = gain || 0.45;
+  const now = audioCtx.currentTime;
+  [0, 0.36, 0.72].forEach(function(off) { playTone(900, now + off, 0.22, gain, 'square'); });
+}
+
+function playTick() {
+  if (!audioCtx) return;
+  playTone(1100, audioCtx.currentTime, 0.07, 0.28, 'square');
+}
+
+function playEndAlarm() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  [523, 659, 784, 1047].forEach(function(f, i) {
+    playTone(f, now + i * 0.22, 0.36, 0.5, 'triangle');
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  SETUP
+// ─────────────────────────────────────────────────────────
+const SECTION_TYPES = ['Logical Reasoning', 'Reading Comprehension'];
+
+function shuffleSections() {
+  // Build a valid LSAT order: 2 scored LR + 1 scored RC + 1 experimental (LR or RC)
+  // Results in either 3 LR + 1 RC or 2 LR + 2 RC
+  const expIsLR = Math.random() < 0.5;
+  const pool = ['Logical Reasoning', 'Logical Reasoning', 'Reading Comprehension',
+                 expIsLR ? 'Logical Reasoning' : 'Reading Comprehension'];
+  // Fisher-Yates shuffle
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  for (let i = 0; i < 4; i++) {
+    document.getElementById('slot-' + i).value = pool[i];
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  PHASES
+// ─────────────────────────────────────────────────────────
+// Phase structure built from section order:
+// [sec1, sec2, intermission, sec3, sec4]
+let phases = []; // array of { name, sub, duration, isBreak, pillLabel }
+let currentPhase = 0;
+let timeLeft = 0;
+let totalTime = 0;
+let running = false;
+let done = false;
+let intervalId = null;
+let fiveWarned = false;
+let oneWarned = false;
+let lastTickSecond = -1;
+
+function buildPhases(order) {
+  // order: array of 4 strings (section types)
+  phases = [];
+  let sectionCount = 0;
+  for (let i = 0; i < 4; i++) {
+    sectionCount++;
+    phases.push({
+      name: order[i],
+      sub: 'Section ' + sectionCount + ' of 4',
+      duration: 35 * 60,
+      isBreak: false,
+      pillLabel: 'S' + sectionCount + ': ' + (order[i] === 'Logical Reasoning' ? 'LR' : 'RC'),
+    });
+    if (i === 1) {
+      phases.push({
+        name: 'Intermission',
+        sub: '10-Minute Break',
+        duration: 10 * 60,
+        isBreak: true,
+        pillLabel: 'Intermission',
+      });
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  DOM REFS
+// ─────────────────────────────────────────────────────────
+const setupScreen     = document.getElementById('setup-screen');
+const timerScreen     = document.getElementById('timer-screen');
+const doneScreen      = document.getElementById('done-screen');
+const phaseBar        = document.getElementById('phase-bar');
+const sectionName     = document.getElementById('section-name');
+const sectionSub      = document.getElementById('section-sub');
+const intermissionBanner = document.getElementById('intermission-banner');
+const clockEl         = document.getElementById('clock');
+const progressBar     = document.getElementById('progress-bar');
+const nextList        = document.getElementById('next-list');
+const btnPause        = document.getElementById('btn-pause');
+const btnSkip         = document.getElementById('btn-skip');
+const btnReset        = document.getElementById('btn-reset');
+const btnResetDone    = document.getElementById('btn-reset-done');
+const btnShuffle      = document.getElementById('btn-shuffle');
+const btnConfirm      = document.getElementById('btn-confirm');
+const pausedBadge     = document.getElementById('paused-badge');
+
+// ─────────────────────────────────────────────────────────
+//  FORMATTING
+// ─────────────────────────────────────────────────────────
+function fmt(secs) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+}
+
+function durLabel(secs) {
+  const m = Math.floor(secs / 60);
+  return m === 1 ? '1 min' : m + ' min';
+}
+
+// ─────────────────────────────────────────────────────────
+//  PHASE PILLS
+// ─────────────────────────────────────────────────────────
+function buildPills() {
+  phaseBar.innerHTML = '';
+  phases.forEach(function(p, i) {
+    const pill = document.createElement('div');
+    pill.className = 'phase-pill' + (p.isBreak ? ' intermission' : '');
+    pill.id = 'pill-' + i;
+    pill.textContent = p.pillLabel;
+    phaseBar.appendChild(pill);
+  });
+}
+
+function updatePills() {
+  phases.forEach(function(_, i) {
+    const pill = document.getElementById('pill-' + i);
+    if (!pill) return;
+    pill.classList.remove('active', 'done');
+    if (i < currentPhase) pill.classList.add('done');
+    if (i === currentPhase) pill.classList.add('active');
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  UP NEXT
+// ─────────────────────────────────────────────────────────
+function updateUpNext() {
+  nextList.innerHTML = '';
+  const upcoming = phases.slice(currentPhase + 1, currentPhase + 4);
+  if (upcoming.length === 0) {
+    const el = document.createElement('div');
+    el.className = 'next-item';
+    el.innerHTML = '<span class="next-name" style="color:var(--green)">LSAT Complete</span><span class="next-dur"></span>';
+    nextList.appendChild(el);
+    return;
+  }
+  upcoming.forEach(function(p) {
+    const el = document.createElement('div');
+    el.className = 'next-item';
+    const label = p.isBreak ? p.name + ' Break' : p.name + ' · ' + p.sub;
+    el.innerHTML = '<span class="next-name">' + label + '</span><span class="next-dur">' + durLabel(p.duration) + '</span>';
+    nextList.appendChild(el);
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  CLOCK & VISUAL UPDATE
+// ─────────────────────────────────────────────────────────
+function updateClock() {
+  clockEl.textContent = fmt(timeLeft);
+
+  clockEl.classList.remove('flash', 'orange', 'red', 'intermission');
+  progressBar.classList.remove('orange', 'red', 'intermission');
+
+  const phase = phases[currentPhase];
+  if (phase.isBreak) {
+    clockEl.classList.add('intermission');
+    progressBar.classList.add('intermission');
+  } else if (timeLeft <= 60) {
+    clockEl.classList.add('red');
+    progressBar.classList.add('red');
+  } else if (timeLeft <= 300) {
+    clockEl.classList.add('orange');
+    progressBar.classList.add('orange');
+  }
+
+  const pct = totalTime > 0 ? ((totalTime - timeLeft) / totalTime) * 100 : 0;
+  progressBar.style.width = pct + '%';
+
+  // Window title
+  const titleLabel = phase.isBreak ? 'Intermission Break' : phase.name + ' · ' + phase.sub;
+  document.title = fmt(timeLeft) + ' — ' + titleLabel;
+}
+
+function updateSectionLabel() {
+  const phase = phases[currentPhase];
+  if (phase.isBreak) {
+    sectionName.textContent = '';
+    sectionName.classList.add('intermission');
+    intermissionBanner.style.display = 'block';
+    sectionSub.textContent = '10-Minute Break — Resume in ' + fmt(timeLeft);
+    sectionSub.style.display = 'block';
+  } else {
+    sectionName.textContent = phase.name;
+    sectionName.classList.remove('intermission');
+    intermissionBanner.style.display = 'none';
+    sectionSub.textContent = phase.sub;
+    sectionSub.style.display = 'block';
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  LOAD PHASE
+// ─────────────────────────────────────────────────────────
+function loadPhase(idx) {
+  currentPhase = idx;
+  const phase = phases[idx];
+  timeLeft = phase.duration;
+  totalTime = phase.duration;
+  fiveWarned = false;
+  oneWarned = false;
+  lastTickSecond = -1;
+
+  updateSectionLabel();
+  updatePills();
+  updateUpNext();
+  updateClock();
+}
+
+// ─────────────────────────────────────────────────────────
+//  TICK
+// ─────────────────────────────────────────────────────────
+function tick() {
+  if (!running) return;
+
+  if (timeLeft <= 0) {
+    advancePhase();
+    return;
+  }
+
+  const phase = phases[currentPhase];
+
+  if (!phase.isBreak) {
+    if (timeLeft === 300 && !fiveWarned) {
+      fiveWarned = true;
+      playWarningBeeps(0.4);
+    }
+    if (timeLeft === 60 && !oneWarned) {
+      oneWarned = true;
+      playWarningBeeps(0.55);
+    }
+    if (timeLeft <= 10 && timeLeft !== lastTickSecond) {
+      lastTickSecond = timeLeft;
+      playTick();
+    }
+  }
+
+  timeLeft--;
+
+  // Update intermission sub-label with countdown
+  if (phase.isBreak) {
+    sectionSub.textContent = '10-Minute Break — Resume in ' + fmt(timeLeft);
+  }
+
+  updateClock();
+}
+
+function advancePhase() {
+  playEndAlarm();
+  clockEl.classList.add('flash');
+  setTimeout(function() { clockEl.classList.remove('flash'); }, 2200);
+
+  const next = currentPhase + 1;
+  if (next >= phases.length) {
+    finishTest();
+    return;
+  }
+  loadPhase(next);
+}
+
+function finishTest() {
+  running = false;
+  done = true;
+  clearInterval(intervalId);
+  showScreen('done');
+  document.title = 'LSAT COMPLETE — Pencils Down';
+  phases.forEach(function(_, i) {
+    const pill = document.getElementById('pill-' + i);
+    if (pill) pill.classList.add('done');
+  });
+}
+
+// ─────────────────────────────────────────────────────────
+//  SCREEN MANAGEMENT
+// ─────────────────────────────────────────────────────────
+function showScreen(name) {
+  setupScreen.classList.remove('active');
+  timerScreen.classList.remove('active');
+  doneScreen.classList.remove('active');
+  if (name === 'setup')  setupScreen.classList.add('active');
+  if (name === 'timer')  timerScreen.classList.add('active');
+  if (name === 'done')   doneScreen.classList.add('active');
+}
+
+// ─────────────────────────────────────────────────────────
+//  CONTROLS
+// ─────────────────────────────────────────────────────────
+function startTest() {
+  ensureAudio();
+  const order = [0,1,2,3].map(function(i) {
+    return document.getElementById('slot-' + i).value;
+  });
+  buildPhases(order);
+  buildPills();
+  currentPhase = 0;
+  done = false;
+  running = true;
+  loadPhase(0);
+  showScreen('timer');
+  clearInterval(intervalId);
+  intervalId = setInterval(tick, 1000);
+  btnPause.textContent = 'Pause';
+  pausedBadge.style.display = 'none';
+}
+
+function togglePause() {
+  if (done) return;
+  running = !running;
+  btnPause.textContent = running ? 'Pause' : 'Resume';
+  pausedBadge.style.display = running ? 'none' : 'block';
+  if (running) ensureAudio();
+}
+
+function skipSection() {
+  if (done) return;
+  const next = currentPhase + 1;
+  if (next >= phases.length) {
+    finishTest();
+    return;
+  }
+  loadPhase(next);
+  if (!running) {
+    running = true;
+    btnPause.textContent = 'Pause';
+    pausedBadge.style.display = 'none';
+  }
+}
+
+function resetAll() {
+  clearInterval(intervalId);
+  running = false;
+  done = false;
+  pausedBadge.style.display = 'none';
+  document.title = 'LSAT Proctor Timer';
+  showScreen('setup');
+}
+
+// ─────────────────────────────────────────────────────────
+//  EVENT LISTENERS
+// ─────────────────────────────────────────────────────────
+btnShuffle.addEventListener('click', shuffleSections);
+btnConfirm.addEventListener('click', startTest);
+btnPause.addEventListener('click', togglePause);
+btnSkip.addEventListener('click', function() { ensureAudio(); skipSection(); });
+btnReset.addEventListener('click', resetAll);
+btnResetDone.addEventListener('click', resetAll);
+
+document.addEventListener('keydown', function(e) {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (!done && timerScreen.classList.contains('active')) togglePause();
+  }
+  if (e.code === 'ArrowRight') {
+    e.preventDefault();
+    if (!done && timerScreen.classList.contains('active')) { ensureAudio(); skipSection(); }
+  }
+});
+
+// Apply initial shuffle on load for convenience
+shuffleSections();
+</script>
+</body>
+</html>
